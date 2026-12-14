@@ -2,7 +2,7 @@
 
 A Python CLI scaffold for collecting source-backed information about chemicals
 identified by CAS Registry Number (CAS RN) and name. The initial version
-validates CSV input and produces a JSON report whose findings are marked
+validates CSV input and produces a report whose findings are marked
 `not_checked`. It does not yet query external websites or make regulatory
 determinations.
 
@@ -28,14 +28,23 @@ cas_rn,name
 64-17-5,Ethanol
 ```
 
-Run the screen and write JSON to a file:
+Run the screen to write `results.csv` in the current directory. Each run
+overwrites the output file:
 
 ```powershell
-chem-screen chemicals.csv --output results.json
+chem-screen .\chemicals.csv
 ```
 
-Omit `--output` to print the JSON report to standard output. Each chemical
-report has structured fields for:
+Choose another CSV path, or use a `.json` filename to write JSON instead:
+
+```powershell
+chem-screen .\chemicals.csv --output .\results.csv
+chem-screen .\chemicals.csv --output .\results.json
+```
+
+The CSV has one row per chemical, with separate status, value, sources, and
+notes columns for each finding. Structured values, sources, and notes are
+JSON-encoded within their cells. The report covers:
 
 - Alternate names and food status
 - Permitted food additive entries, including list/item, permitted foods,
