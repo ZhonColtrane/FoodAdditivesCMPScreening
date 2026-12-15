@@ -2,5 +2,12 @@
 
 from chem_screen.sources.pubchem import PubChemAdapter
 from chem_screen.sources.canada import CanadaAdditiveAdapter
+from chem_screen.sources.jecfa import JecfaAdapter
+from chem_screen.sources.us_regulation import USRegulationAdapter
 
-__all__ = ["PubChemAdapter", "CanadaAdditiveAdapter"]
+__all__ = [
+    "PubChemAdapter",
+    "CanadaAdditiveAdapter",
+    "JecfaAdapter",
+    "USRegulationAdapter",
+]

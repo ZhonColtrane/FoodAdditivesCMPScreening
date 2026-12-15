@@ -1,10 +1,9 @@
 # Chemical Regulatory Screen
 
-A Python CLI scaffold for collecting source-backed information about chemicals
-identified by CAS Registry Number (CAS RN) and name. The initial version
-validates CSV input and produces a report whose findings are marked
-`not_checked`. It does not yet query external websites or make regulatory
-determinations.
+A Python CLI for collecting source-backed information about chemicals
+identified by CAS Registry Number (CAS RN) and name. It validates CSV input
+and records findings from configured public data sources; a finding is not
+itself a regulatory determination.
 
 ## Requirements
 
@@ -24,34 +23,44 @@ Create a UTF-8 CSV with the exact headers `cas_rn,name`:
 
 ```csv
 cas_rn,name
-50-00-0,Formaldehyde
-64-17-5,Ethanol
+24634-61-5,Potassium sorbate
+532-32-1,Sodium benzoate
 ```
 
-Run the screen to write `results.csv` in the current directory. Each run
-overwrites the output file:
+First fetch PubChem synonyms into the review file:
 
 ```powershell
-chem-screen .\chemicals.csv
+chem-synonyms .\chemicals.csv
 ```
 
-Choose another CSV path, or use a `.json` filename to write JSON instead:
+This creates `chemicalsWithSynonyms.csv`, with one row per chemical and a
+JSON-array `synonyms` cell. Review that column, remove incorrect names, and add
+any missing names before continuing. The PubChem status, notes, source URL, and
+retrieval date columns are retained as lookup metadata.
+
+Run the separate screening command only after reviewing the synonym file:
 
 ```powershell
-chem-screen .\chemicals.csv --output .\results.csv
-chem-screen .\chemicals.csv --output .\results.json
+chem-screen .\chemicalsWithSynonyms.csv
 ```
 
-The CSV has one row per chemical, with separate status, value, sources, and
-notes columns for each finding. Structured values, sources, and notes are
-JSON-encoded within their cells. The report covers:
+It writes `results.csv` by default; choose another CSV path or JSON output with:
+
+```powershell
+chem-screen .\chemicalsWithSynonyms.csv --output .\screening-results.json
+```
+
+The screening report has one row per chemical, with separate status, value,
+sources, and notes columns for each finding. Structured values, sources, and
+notes are JSON-encoded within their cells. It covers:
 
 - Alternate names and food status
 - Permitted food additive entries, including list/item, permitted foods,
   maximum level, conditions, and subsidiary-dye status
 - Codex GSFA provisions and JECFA ADI
 - Fenaroli's Handbook listing and FEMA number
-- FDA review, FSANZ regulation, and EU regulation
+- U.S. CFR sections and FDA inventory entries, FDA review, FSANZ regulation,
+  and EU regulation
 
 Every finding has a status, a value when known, source references, and notes.
 `not_checked` means no configured source has checked that field; it must not be
@@ -72,10 +81,21 @@ Source adapters are defined by the `SourceAdapter` protocol in
 `src/chem_screen/sources/base.py`. Implementations should be added and tested
 individually before being wired into the CLI.
 
-The CLI currently uses the PubChem PUG REST synonyms endpoint for the
-`alternate_names` finding. PubChem results include its compound synonyms and
-source-specific identifiers. Network or lookup failures are reported as
-`inconclusive` or `not_found` rather than as a negative regulatory result.
+`chem-synonyms` uses the PubChem PUG REST synonyms endpoint. Network or lookup
+failures are recorded in the review CSV; the later screening command uses the
+synonym list as reviewed and does not query PubChem again.
 
 The CLI also checks the chemical name against all 15 Health Canada Lists of
 Permitted Food Additives for the `permitted_food_additives` finding.
+
+The CLI checks JECFA by CAS RN and the complete PubChem synonym set. JECFA
+findings include monograph name, JECFA number, functional class, ADI, review
+status and year, per-capita intake when explicitly reported in the linked
+toxicology monograph, and evaluation report links. If JECFA does not provide
+a number or intake value, the value remains empty and the finding notes the
+limitation rather than inferring one.
+
+The U.S. finding searches Title 21 of the eCFR and the FDA Food Ingredient and
+Packaging Inventories. It reports matching FDA datasets and identified CFR
+sections with links. FDA notes that its Substances Added to Food inventory is
+partial and that inclusion alone does not mean FDA approval or evaluation.

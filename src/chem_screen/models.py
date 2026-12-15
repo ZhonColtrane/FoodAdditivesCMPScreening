@@ -25,6 +25,16 @@ class ChemicalInput:
 
 
 @dataclass(frozen=True)
+class ChemicalWithSynonyms:
+    chemical: ChemicalInput
+    synonyms: tuple[str, ...]
+    synonyms_status: FindingStatus
+    synonyms_notes: tuple[str, ...] = ()
+    pubchem_source_url: str | None = None
+    pubchem_retrieved_at: str | None = None
+
+
+@dataclass(frozen=True)
 class SourceReference:
     name: str
     url: str
@@ -66,9 +76,18 @@ class CodexProvision:
 @dataclass(frozen=True)
 class JecfaADI:
     value: str
-    unit: str
+    unit: str | None = None
     qualifier: str | None = None
     group: str | None = None
+    monograph_name: str | None = None
+    jecfa_number: str | None = None
+    functional_class: str | None = None
+    review_status: str | None = None
+    review_year: str | None = None
+    per_capita_intake: str | None = None
+    toxicology_monograph_url: str | None = None
+    per_capita_intake_source_url: str | None = None
+    evaluation_report_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -94,6 +113,38 @@ class RegulatoryInfo:
 
 
 @dataclass(frozen=True)
+class CFRReference:
+    section: str
+    heading: str | None
+    url: str
+    excerpt: str | None = None
+
+
+@dataclass(frozen=True)
+class FDAInventoryEntry:
+    inventory: str
+    substance_name: str
+    cas_rn: str | None = None
+    technical_effects: str | None = None
+    cfr_sections: tuple[str, ...] = ()
+    url: str | None = None
+
+
+@dataclass(frozen=True)
+class FDAInventorySearch:
+    dataset: str
+    result_count: int
+    url: str
+
+
+@dataclass(frozen=True)
+class USRegulatoryInfo:
+    cfr_sections: tuple[CFRReference, ...] = ()
+    fda_inventory_entries: tuple[FDAInventoryEntry, ...] = ()
+    fda_inventory_searches: tuple[FDAInventorySearch, ...] = ()
+
+
+@dataclass(frozen=True)
 class ChemicalReport:
     chemical: ChemicalInput
     alternate_names: Finding[tuple[str, ...]]
@@ -106,6 +157,7 @@ class ChemicalReport:
     fda_review: Finding[tuple[FDAReview, ...]]
     fsanz_regulation: Finding[RegulatoryInfo]
     eu_regulation: Finding[RegulatoryInfo]
+    us_regulation: Finding[USRegulatoryInfo]
 
     @classmethod
     def unchecked(cls, chemical: ChemicalInput) -> ChemicalReport:
@@ -121,6 +173,7 @@ class ChemicalReport:
             fda_review=Finding(),
             fsanz_regulation=Finding(),
             eu_regulation=Finding(),
+            us_regulation=Finding(),
         )
 
     def to_dict(self) -> dict[str, object]:

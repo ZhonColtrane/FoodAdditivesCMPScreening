@@ -11,13 +11,38 @@ from chem_screen.models import Finding, FindingStatus
 
 
 class CliOutputTests(unittest.TestCase):
+    @staticmethod
+    def write_reviewed_csv(path: Path) -> None:
+        with path.open("w", encoding="utf-8", newline="") as output:
+            writer = csv.DictWriter(
+                output,
+                fieldnames=(
+                    "cas_rn",
+                    "name",
+                    "synonyms",
+                    "synonyms_status",
+                    "synonyms_notes",
+                    "pubchem_source_url",
+                    "pubchem_retrieved_at",
+                ),
+            )
+            writer.writeheader()
+            writer.writerow(
+                {
+                    "cas_rn": "50-00-0",
+                    "name": "Formaldehyde",
+                    "synonyms": json.dumps(["Formaldehyde", "Methanal"]),
+                    "synonyms_status": "found",
+                    "synonyms_notes": "[]",
+                    "pubchem_source_url": "https://pubchem.ncbi.nlm.nih.gov/example",
+                    "pubchem_retrieved_at": "2026-12-15",
+                }
+            )
+
     def test_defaults_to_overwriting_results_csv(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "chemicals.csv").write_text(
-                "cas_rn,name\n50-00-0,Formaldehyde\n",
-                encoding="utf-8",
-            )
+            self.write_reviewed_csv(root / "chemicalsWithSynonyms.csv")
             output_path = root / "results.csv"
             output_path.write_text("stale output", encoding="utf-8")
 
@@ -25,14 +50,6 @@ class CliOutputTests(unittest.TestCase):
             try:
                 os.chdir(root)
                 with patch(
-                    "chem_screen.cli.PubChemAdapter.lookup",
-                    return_value={
-                        "alternate_names": Finding(
-                            status=FindingStatus.FOUND,
-                            value=("Formaldehyde", "Methanal"),
-                        )
-                    },
-                ), patch(
                     "chem_screen.cli.CanadaAdditiveAdapter.lookup",
                     return_value={
                         "permitted_food_additives": Finding(
@@ -40,7 +57,22 @@ class CliOutputTests(unittest.TestCase):
                         )
                     },
                 ) as canada_mock:
-                    main(["chemicals.csv"])
+                    with patch(
+                        "chem_screen.cli.JecfaAdapter.lookup",
+                        return_value={
+                            "jecfa_adi": Finding(
+                                status=FindingStatus.NOT_FOUND
+                            )
+                        },
+                    ), patch(
+                        "chem_screen.cli.USRegulationAdapter.lookup",
+                        return_value={
+                            "us_regulation": Finding(
+                                status=FindingStatus.NOT_FOUND
+                            )
+                        },
+                    ) as us_regulation_mock:
+                        main(["chemicalsWithSynonyms.csv"])
             finally:
                 os.chdir(previous_directory)
 
@@ -59,29 +91,31 @@ class CliOutputTests(unittest.TestCase):
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
         )
+        us_regulation_mock.assert_called_once_with(
+            ANY,
+            alternate_names=("Formaldehyde", "Methanal"),
+        )
 
     def test_json_output_remains_available(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            input_path = root / "chemicals.csv"
+            input_path = root / "chemicalsWithSynonyms.csv"
             output_path = root / "results.json"
-            input_path.write_text(
-                "cas_rn,name\n50-00-0,Formaldehyde\n",
-                encoding="utf-8",
-            )
+            self.write_reviewed_csv(input_path)
 
             with patch(
-                "chem_screen.cli.PubChemAdapter.lookup",
-                return_value={
-                    "alternate_names": Finding(status=FindingStatus.NOT_CHECKED)
-                },
-            ), patch(
                 "chem_screen.cli.CanadaAdditiveAdapter.lookup",
                 return_value={
                     "permitted_food_additives": Finding(
                         status=FindingStatus.NOT_CHECKED
                     )
                 },
+            ), patch(
+                "chem_screen.cli.JecfaAdapter.lookup",
+                return_value={"jecfa_adi": Finding(status=FindingStatus.NOT_CHECKED)},
+            ), patch(
+                "chem_screen.cli.USRegulationAdapter.lookup",
+                return_value={"us_regulation": Finding(status=FindingStatus.NOT_CHECKED)},
             ):
                 main([str(input_path), "--output", str(output_path)])
 

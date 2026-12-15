@@ -19,6 +19,7 @@ class ChemicalReportTests(unittest.TestCase):
             "fda_review",
             "fsanz_regulation",
             "eu_regulation",
+            "us_regulation",
         }
         self.assertEqual(
             {key for key in result if key != "chemical"},
@@ -26,6 +27,7 @@ class ChemicalReportTests(unittest.TestCase):
         )
         self.assertEqual(result["permitted_food_additives"]["status"], "not_checked")
         self.assertIsNone(result["permitted_food_additives"]["value"])
+        self.assertEqual(result["us_regulation"]["status"], "not_checked")
 
 
 if __name__ == "__main__":

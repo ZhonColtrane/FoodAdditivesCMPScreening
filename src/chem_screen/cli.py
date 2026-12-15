@@ -9,10 +9,15 @@ from dataclasses import fields, replace
 from pathlib import Path
 from typing import Sequence, TextIO
 
-from chem_screen.input import load_chemicals
-from chem_screen.models import ChemicalReport
-from chem_screen.sources.pubchem import PubChemAdapter
+from chem_screen.input import load_chemicals_with_synonyms
+from chem_screen.models import (
+    ChemicalReport,
+    Finding,
+    SourceReference,
+)
 from chem_screen.sources.canada import CanadaAdditiveAdapter
+from chem_screen.sources.jecfa import JecfaAdapter
+from chem_screen.sources.us_regulation import USRegulationAdapter
 
 _FINDING_FIELDS = tuple(
     field.name for field in fields(ChemicalReport) if field.name != "chemical"
@@ -60,9 +65,13 @@ def _write_csv_reports(reports: list[ChemicalReport], output: TextIO) -> None:
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
-        description="Validate chemical CSV input and write a screening report."
+        description="Screen chemicals from a user-reviewed synonyms CSV."
     )
-    parser.add_argument("input", type=Path, help="CSV file with cas_rn and name columns")
+    parser.add_argument(
+        "input",
+        type=Path,
+        help="Reviewed CSV produced by chem-synonyms (including the synonyms column)",
+    )
     parser.add_argument(
         "--output",
         type=Path,
@@ -76,20 +85,43 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     try:
         with args.input.open("r", encoding="utf-8-sig", newline="") as stream:
-            chemicals = load_chemicals(stream)
-        pubchem = PubChemAdapter()
+            chemicals = load_chemicals_with_synonyms(stream)
         canada = CanadaAdditiveAdapter()
+        jecfa = JecfaAdapter()
+        us_regulation = USRegulationAdapter()
         reports: list[ChemicalReport] = []
-        for chemical in chemicals:
+        for reviewed in chemicals:
+            chemical = reviewed.chemical
             report = ChemicalReport.unchecked(chemical)
-            findings = pubchem.lookup(chemical)
-            alternate_names = findings["alternate_names"].value
-            names = (
-                tuple(alternate_names)
-                if isinstance(alternate_names, tuple)
+            source_refs = (
+                (
+                    SourceReference(
+                        name="PubChem",
+                        url=reviewed.pubchem_source_url,
+                        retrieved_at=reviewed.pubchem_retrieved_at,
+                    ),
+                )
+                if reviewed.pubchem_source_url
                 else ()
             )
-            findings.update(canada.lookup(chemical, alternate_names=names))
+            findings = {
+                "alternate_names": Finding(
+                    status=reviewed.synonyms_status,
+                    value=reviewed.synonyms,
+                    sources=source_refs,
+                    notes=reviewed.synonyms_notes
+                    + ("Loaded from the user-reviewed synonyms CSV.",),
+                )
+            }
+            findings.update(
+                canada.lookup(chemical, alternate_names=reviewed.synonyms)
+            )
+            findings.update(
+                jecfa.lookup(chemical, alternate_names=reviewed.synonyms)
+            )
+            findings.update(
+                us_regulation.lookup(chemical, alternate_names=reviewed.synonyms)
+            )
             reports.append(replace(report, **findings))
 
         with args.output.open("w", encoding="utf-8", newline="") as output:
