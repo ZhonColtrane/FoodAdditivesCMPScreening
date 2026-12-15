@@ -22,7 +22,7 @@ from chem_screen.sources.us_regulation import USRegulationAdapter
 _FINDING_FIELDS = tuple(
     field.name for field in fields(ChemicalReport) if field.name != "chemical"
 )
-_CSV_OMITTED_FIELDS = frozenset({"food_status", "codex_gsfa"})
+_CSV_OMITTED_FIELDS = frozenset({"food_status", "codex_gsfa", "fda_review"})
 
 
 def _write_json_reports(reports: list[ChemicalReport], output: TextIO) -> None:

@@ -7,9 +7,12 @@ from html import unescape
 from html.parser import HTMLParser
 import json
 import re
+import ssl
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urljoin
 from urllib.request import Request, urlopen
+
+import truststore
 
 from chem_screen.models import (
     CFRReference,
@@ -113,6 +116,9 @@ class _FDAInventoryParser(HTMLParser):
 class USRegulationAdapter:
     name = "U.S. FDA/eCFR"
 
+    def __init__(self) -> None:
+        self._ssl_context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
     def _request(self, url: str) -> bytes:
         request = Request(
             url,
@@ -121,7 +127,7 @@ class USRegulationAdapter:
                 "User-Agent": USER_AGENT,
             },
         )
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=20, context=self._ssl_context) as response:
             return response.read()
 
     def _search_ecfr(self, name: str) -> list[dict[str, object]]:

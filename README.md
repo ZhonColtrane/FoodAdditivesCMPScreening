@@ -53,8 +53,8 @@ chem-screen .\chemicalsWithSynonyms.csv --output .\screening-results.json
 The screening CSV has one row per chemical, with separate status, value, and
 notes columns for each finding. Structured values and notes are JSON-encoded
 within their cells. Source references remain available in JSON output. The
-CSV omits `food_status` and `codex_gsfa`; JSON output retains them. The report
-covers:
+CSV omits `food_status`, `codex_gsfa`, and `fda_review` entirely. JSON output
+retains all findings. The report covers:
 
 - Alternate names and food status
 - Permitted food additive entries, including list/item, permitted foods,

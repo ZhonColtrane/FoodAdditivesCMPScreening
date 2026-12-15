@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "A source-backed screening framework for chemical regulatory information"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["pypdf>=5.0"]
+dependencies = ["pypdf>=5.0", "truststore>=0.10.0"]
 
 [project.scripts]
 chem-screen = "chem_screen.cli:main"

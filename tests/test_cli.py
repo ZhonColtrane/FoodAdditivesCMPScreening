@@ -94,6 +94,9 @@ class CliOutputTests(unittest.TestCase):
         self.assertNotIn("codex_gsfa_status", rows[0])
         self.assertNotIn("codex_gsfa_value", rows[0])
         self.assertNotIn("codex_gsfa_notes", rows[0])
+        self.assertNotIn("fda_review_status", rows[0])
+        self.assertNotIn("fda_review_value", rows[0])
+        self.assertNotIn("fda_review_notes", rows[0])
         canada_mock.assert_called_once_with(
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
@@ -132,6 +135,9 @@ class CliOutputTests(unittest.TestCase):
         self.assertIn("sources", result[0]["alternate_names"])
         self.assertIn("food_status", result[0])
         self.assertIn("codex_gsfa", result[0])
+        self.assertIn("fda_review", result[0])
+        self.assertIn("value", result[0]["fda_review"])
+        self.assertIn("notes", result[0]["fda_review"])
 
 
 if __name__ == "__main__":
