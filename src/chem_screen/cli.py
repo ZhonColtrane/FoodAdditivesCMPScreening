@@ -22,6 +22,7 @@ from chem_screen.sources.us_regulation import USRegulationAdapter
 _FINDING_FIELDS = tuple(
     field.name for field in fields(ChemicalReport) if field.name != "chemical"
 )
+_CSV_OMITTED_FIELDS = frozenset({"food_status", "codex_gsfa"})
 
 
 def _write_json_reports(reports: list[ChemicalReport], output: TextIO) -> None:
@@ -42,8 +43,10 @@ def _csv_cell(value: object) -> str:
 def _write_csv_reports(reports: list[ChemicalReport], output: TextIO) -> None:
     fieldnames = ["cas_rn", "name"]
     for field in _FINDING_FIELDS:
+        if field in _CSV_OMITTED_FIELDS:
+            continue
         fieldnames.extend(
-            (f"{field}_status", f"{field}_value", f"{field}_sources", f"{field}_notes")
+            (f"{field}_status", f"{field}_value", f"{field}_notes")
         )
 
     writer = csv.DictWriter(output, fieldnames=fieldnames)
@@ -55,10 +58,11 @@ def _write_csv_reports(reports: list[ChemicalReport], output: TextIO) -> None:
             "name": report.chemical.name,
         }
         for field in _FINDING_FIELDS:
+            if field in _CSV_OMITTED_FIELDS:
+                continue
             finding = serialized[field]
             row[f"{field}_status"] = _csv_cell(finding["status"])
             row[f"{field}_value"] = _csv_cell(finding["value"])
-            row[f"{field}_sources"] = _csv_cell(finding["sources"])
             row[f"{field}_notes"] = _csv_cell(finding["notes"])
         writer.writerow(row)
 

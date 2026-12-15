@@ -87,6 +87,13 @@ class CliOutputTests(unittest.TestCase):
             json.loads(rows[0]["alternate_names_value"]),
             ["Formaldehyde", "Methanal"],
         )
+        self.assertNotIn("alternate_names_sources", rows[0])
+        self.assertNotIn("food_status_status", rows[0])
+        self.assertNotIn("food_status_value", rows[0])
+        self.assertNotIn("food_status_notes", rows[0])
+        self.assertNotIn("codex_gsfa_status", rows[0])
+        self.assertNotIn("codex_gsfa_value", rows[0])
+        self.assertNotIn("codex_gsfa_notes", rows[0])
         canada_mock.assert_called_once_with(
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
@@ -122,6 +129,9 @@ class CliOutputTests(unittest.TestCase):
             result = json.loads(output_path.read_text(encoding="utf-8"))
 
         self.assertEqual(result[0]["chemical"]["cas_rn"], "50-00-0")
+        self.assertIn("sources", result[0]["alternate_names"])
+        self.assertIn("food_status", result[0])
+        self.assertIn("codex_gsfa", result[0])
 
 
 if __name__ == "__main__":
