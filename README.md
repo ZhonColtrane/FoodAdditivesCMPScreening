@@ -71,3 +71,8 @@ py -m unittest discover -s tests -v
 Source adapters are defined by the `SourceAdapter` protocol in
 `src/chem_screen/sources/base.py`. Implementations should be added and tested
 individually before being wired into the CLI.
+
+The CLI currently uses the PubChem PUG REST synonyms endpoint for the
+`alternate_names` finding. PubChem results include its compound synonyms and
+source-specific identifiers. Network or lookup failures are reported as
+`inconclusive` or `not_found` rather than as a negative regulatory result.

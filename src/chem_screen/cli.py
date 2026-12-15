@@ -5,12 +5,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 from typing import Sequence, TextIO
 
 from chem_screen.input import load_chemicals
 from chem_screen.models import ChemicalReport
+from chem_screen.sources.pubchem import PubChemAdapter
 
 _FINDING_FIELDS = tuple(
     field.name for field in fields(ChemicalReport) if field.name != "chemical"
@@ -75,7 +76,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         with args.input.open("r", encoding="utf-8-sig", newline="") as stream:
             chemicals = load_chemicals(stream)
-        reports = [ChemicalReport.unchecked(chemical) for chemical in chemicals]
+        pubchem = PubChemAdapter()
+        reports: list[ChemicalReport] = []
+        for chemical in chemicals:
+            report = ChemicalReport.unchecked(chemical)
+            findings = pubchem.lookup(chemical)
+            reports.append(replace(report, **findings))
 
         with args.output.open("w", encoding="utf-8", newline="") as output:
             if args.output.suffix.lower() == ".json":

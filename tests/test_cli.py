@@ -4,8 +4,10 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from chem_screen.cli import main
+from chem_screen.models import Finding, FindingStatus
 
 
 class CliOutputTests(unittest.TestCase):
@@ -22,7 +24,16 @@ class CliOutputTests(unittest.TestCase):
             previous_directory = Path.cwd()
             try:
                 os.chdir(root)
-                main(["chemicals.csv"])
+                with patch(
+                    "chem_screen.cli.PubChemAdapter.lookup",
+                    return_value={
+                        "alternate_names": Finding(
+                            status=FindingStatus.FOUND,
+                            value=("Formaldehyde", "Methanal"),
+                        )
+                    },
+                ):
+                    main(["chemicals.csv"])
             finally:
                 os.chdir(previous_directory)
 
@@ -32,8 +43,11 @@ class CliOutputTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["cas_rn"], "50-00-0")
         self.assertEqual(rows[0]["name"], "Formaldehyde")
-        self.assertEqual(rows[0]["alternate_names_status"], "not_checked")
-        self.assertEqual(rows[0]["alternate_names_value"], "")
+        self.assertEqual(rows[0]["alternate_names_status"], "found")
+        self.assertEqual(
+            json.loads(rows[0]["alternate_names_value"]),
+            ["Formaldehyde", "Methanal"],
+        )
 
     def test_json_output_remains_available(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -45,7 +59,13 @@ class CliOutputTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            main([str(input_path), "--output", str(output_path)])
+            with patch(
+                "chem_screen.cli.PubChemAdapter.lookup",
+                return_value={
+                    "alternate_names": Finding(status=FindingStatus.NOT_CHECKED)
+                },
+            ):
+                main([str(input_path), "--output", str(output_path)])
 
             result = json.loads(output_path.read_text(encoding="utf-8"))
 
