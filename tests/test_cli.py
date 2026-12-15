@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from chem_screen.cli import main
 from chem_screen.models import Finding, FindingStatus
@@ -39,7 +39,7 @@ class CliOutputTests(unittest.TestCase):
                             status=FindingStatus.NOT_FOUND
                         )
                     },
-                ):
+                ) as canada_mock:
                     main(["chemicals.csv"])
             finally:
                 os.chdir(previous_directory)
@@ -54,6 +54,10 @@ class CliOutputTests(unittest.TestCase):
         self.assertEqual(
             json.loads(rows[0]["alternate_names_value"]),
             ["Formaldehyde", "Methanal"],
+        )
+        canada_mock.assert_called_once_with(
+            ANY,
+            alternate_names=("Formaldehyde", "Methanal"),
         )
 
     def test_json_output_remains_available(self) -> None:

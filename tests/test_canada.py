@@ -29,6 +29,27 @@ class CanadaAdditiveAdapterTests(unittest.TestCase):
         self.assertEqual(finding.status, FindingStatus.FOUND)
         self.assertEqual(len(finding.sources), 15)
 
+    def test_matches_normalized_synonym(self) -> None:
+        html = """
+        <table><tr>
+        <td>E.1</td><td>Ethyl Alcohol</td><td>n/a</td>
+        <td>Caffeine extracts</td><td>Extraction solvent</td>
+        <td>Good Manufacturing Practice</td>
+        </tr></table>
+        """
+
+        with patch(
+            "chem_screen.sources.canada.urlopen",
+            side_effect=lambda request, timeout: _Response(html),
+        ):
+            result = CanadaAdditiveAdapter().lookup(
+                ChemicalInput("64-17-5", "Ethanol"),
+                alternate_names=("Ethyl Alcohol",),
+            )
+
+        finding = result["permitted_food_additives"]
+        self.assertEqual(finding.status, FindingStatus.FOUND)
+
 
 class _Response:
     def __init__(self, html: str) -> None:

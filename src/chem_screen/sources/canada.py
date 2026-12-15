@@ -72,19 +72,45 @@ class _TableParser(HTMLParser):
 class CanadaAdditiveAdapter:
     name = "Health Canada"
 
-    def lookup(self, chemical: ChemicalInput) -> dict[str, Finding[object]]:
+    @staticmethod
+    def _normalize(value: str) -> str:
+        return " ".join(
+            re.sub(r"[^a-z0-9]+", " ", value.casefold()).split()
+        )
+
+    @classmethod
+    def _cell_matches_name(cls, cell: str, names: set[str]) -> str | None:
+        normalized_cell = cls._normalize(cell)
+        if normalized_cell in names:
+            return normalized_cell
+
+        for name in names:
+            if len(name) >= 4 and re.search(
+                rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])",
+                normalized_cell,
+            ):
+                return name
+        return None
+
+    def lookup(
+        self,
+        chemical: ChemicalInput,
+        alternate_names: tuple[str, ...] = (),
+    ) -> dict[str, Finding[object]]:
         retrieved_at = date.today().isoformat()
         sources = tuple(
             SourceReference(self.name, BASE_URL + filename, retrieved_at)
             for _, _, filename in LISTS
         )
         names = {
-            chemical.name.strip().casefold(),
-            chemical.name.strip().casefold().replace("-", " "),
+            self._normalize(name)
+            for name in (chemical.name, *alternate_names)
+            if len(self._normalize(name)) >= 4
         }
-        names.discard("")
+        cas_rn = chemical.cas_rn.strip()
 
         matches: list[AdditivePermission] = []
+        seen_matches: set[tuple[str, str | None]] = set()
         failures: list[str] = []
 
         for list_number, list_name, filename in LISTS:
@@ -105,13 +131,16 @@ class CanadaAdditiveAdapter:
             for row in parser.rows:
                 if not row:
                     continue
-                additive_text = " ".join(row).casefold()
                 matched_name = None
                 for cell in row:
-                    cell_name = " ".join(cell.split()).casefold()
-                    if cell_name in names:
+                    cell_name = self._cell_matches_name(cell, names)
+                    if cell_name is not None:
                         matched_name = cell_name
                         break
+                if matched_name is None:
+                    cas_match = cas_rn and cas_rn.casefold() in " ".join(row).casefold()
+                    if cas_match:
+                        matched_name = self._normalize(chemical.name)
                 if matched_name is None:
                     continue
 
@@ -122,17 +151,37 @@ class CanadaAdditiveAdapter:
                         break
                 if item is None:
                     item = matched_name
+                match_key = (list_name, item)
+                if match_key in seen_matches:
+                    continue
+                seen_matches.add(match_key)
+
+                if len(row) > 4 and row[3].strip().casefold() == "n/a":
+                    permitted_food_index = 4
+                    level_index = 6
+                else:
+                    permitted_food_index = 3
+                    level_index = 5
+                permitted_food_text = (
+                    row[permitted_food_index].strip()
+                    if permitted_food_index < len(row)
+                    else ""
+                )
                 permitted_foods = (
-                    tuple(part.strip() for part in row[3].split(";") if part.strip())
-                    if len(row) > 3
+                    tuple(part.strip() for part in permitted_food_text.split(";") if part.strip())
+                    if permitted_food_text and permitted_food_text.casefold() != "n/a"
                     else ()
                 )
                 conditions = (
-                    tuple(part.strip() for part in row[5].split(";") if part.strip())
-                    if len(row) > 5
+                    tuple(part.strip() for part in row[level_index].split(";") if part.strip())
+                    if len(row) > level_index
                     else ()
                 )
-                maximum_level = row[5].strip() if len(row) > 5 and row[5].strip() else None
+                maximum_level = (
+                    row[level_index].strip()
+                    if len(row) > level_index and row[level_index].strip()
+                    else None
+                )
                 matches.append(
                     AdditivePermission(
                         list_name=list_name,

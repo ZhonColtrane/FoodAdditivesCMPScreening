@@ -83,7 +83,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         for chemical in chemicals:
             report = ChemicalReport.unchecked(chemical)
             findings = pubchem.lookup(chemical)
-            findings.update(canada.lookup(chemical))
+            alternate_names = findings["alternate_names"].value
+            names = (
+                tuple(alternate_names)
+                if isinstance(alternate_names, tuple)
+                else ()
+            )
+            findings.update(canada.lookup(chemical, alternate_names=names))
             reports.append(replace(report, **findings))
 
         with args.output.open("w", encoding="utf-8", newline="") as output:
