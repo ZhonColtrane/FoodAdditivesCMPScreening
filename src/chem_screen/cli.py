@@ -12,6 +12,7 @@ from typing import Sequence, TextIO
 from chem_screen.input import load_chemicals
 from chem_screen.models import ChemicalReport
 from chem_screen.sources.pubchem import PubChemAdapter
+from chem_screen.sources.canada import CanadaAdditiveAdapter
 
 _FINDING_FIELDS = tuple(
     field.name for field in fields(ChemicalReport) if field.name != "chemical"
@@ -77,10 +78,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         with args.input.open("r", encoding="utf-8-sig", newline="") as stream:
             chemicals = load_chemicals(stream)
         pubchem = PubChemAdapter()
+        canada = CanadaAdditiveAdapter()
         reports: list[ChemicalReport] = []
         for chemical in chemicals:
             report = ChemicalReport.unchecked(chemical)
             findings = pubchem.lookup(chemical)
+            findings.update(canada.lookup(chemical))
             reports.append(replace(report, **findings))
 
         with args.output.open("w", encoding="utf-8", newline="") as output:

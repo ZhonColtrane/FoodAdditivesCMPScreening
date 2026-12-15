@@ -32,6 +32,13 @@ class CliOutputTests(unittest.TestCase):
                             value=("Formaldehyde", "Methanal"),
                         )
                     },
+                ), patch(
+                    "chem_screen.cli.CanadaAdditiveAdapter.lookup",
+                    return_value={
+                        "permitted_food_additives": Finding(
+                            status=FindingStatus.NOT_FOUND
+                        )
+                    },
                 ):
                     main(["chemicals.csv"])
             finally:
@@ -63,6 +70,13 @@ class CliOutputTests(unittest.TestCase):
                 "chem_screen.cli.PubChemAdapter.lookup",
                 return_value={
                     "alternate_names": Finding(status=FindingStatus.NOT_CHECKED)
+                },
+            ), patch(
+                "chem_screen.cli.CanadaAdditiveAdapter.lookup",
+                return_value={
+                    "permitted_food_additives": Finding(
+                        status=FindingStatus.NOT_CHECKED
+                    )
                 },
             ):
                 main([str(input_path), "--output", str(output_path)])

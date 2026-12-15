@@ -76,3 +76,6 @@ The CLI currently uses the PubChem PUG REST synonyms endpoint for the
 `alternate_names` finding. PubChem results include its compound synonyms and
 source-specific identifiers. Network or lookup failures are reported as
 `inconclusive` or `not_found` rather than as a negative regulatory result.
+
+The CLI also checks the chemical name against all 15 Health Canada Lists of
+Permitted Food Additives for the `permitted_food_additives` finding.
