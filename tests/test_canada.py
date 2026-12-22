@@ -50,6 +50,25 @@ class CanadaAdditiveAdapterTests(unittest.TestCase):
         finding = result["permitted_food_additives"]
         self.assertEqual(finding.status, FindingStatus.FOUND)
 
+    def test_reuses_list_responses_between_chemical_lookups(self) -> None:
+        html = """
+        <table><tr>
+        <td>E.1</td><td>Ethanol</td><td>n/a</td>
+        <td>Caffeine extracts</td><td>Extraction solvent</td>
+        <td>Good Manufacturing Practice</td>
+        </tr></table>
+        """
+        adapter = CanadaAdditiveAdapter()
+
+        with patch(
+            "chem_screen.sources.canada.urlopen",
+            side_effect=lambda request, timeout: _Response(html),
+        ) as request:
+            adapter.lookup(ChemicalInput("64-17-5", "Ethanol"))
+            adapter.lookup(ChemicalInput("64-17-5", "Ethanol"))
+
+        self.assertEqual(request.call_count, 15)
+
 
 class _Response:
     def __init__(self, html: str) -> None:

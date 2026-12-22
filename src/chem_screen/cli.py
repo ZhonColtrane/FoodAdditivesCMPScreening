@@ -17,6 +17,7 @@ from chem_screen.models import (
 )
 from chem_screen.sources.canada import CanadaAdditiveAdapter
 from chem_screen.sources.eu_food_additives import EUFoodAdditiveAdapter
+from chem_screen.sources.eu_food_flavourings import EUFoodFlavouringAdapter
 from chem_screen.sources.jecfa import JecfaAdapter
 from chem_screen.sources.us_regulation import USRegulationAdapter
 
@@ -93,6 +94,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             chemicals = load_chemicals_with_synonyms(stream)
         canada = CanadaAdditiveAdapter()
         eu_food_additives = EUFoodAdditiveAdapter()
+        eu_food_flavourings = EUFoodFlavouringAdapter()
         jecfa = JecfaAdapter()
         us_regulation = USRegulationAdapter()
         reports: list[ChemicalReport] = []
@@ -127,6 +129,12 @@ def main(argv: Sequence[str] | None = None) -> None:
             )
             findings.update(
                 eu_food_additives.lookup(
+                    chemical,
+                    alternate_names=reviewed.synonyms,
+                )
+            )
+            findings.update(
+                eu_food_flavourings.lookup(
                     chemical,
                     alternate_names=reviewed.synonyms,
                 )

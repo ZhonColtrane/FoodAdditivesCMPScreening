@@ -54,6 +54,10 @@ FDA_DATASETS = (
 USER_AGENT = "chemical-regulatory-screen/0.1"
 
 
+class _FDAInvalidSearchTerm(ValueError):
+    """The FDA search endpoint rejected a term and returned an HTML warning."""
+
+
 def _normalize(value: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", value.casefold()).split())
 
@@ -153,7 +157,15 @@ class USRegulationAdapter:
             "returnFormat": "json",
         }
         url = FDA_BASE_URL + "cfc/XMLService.cfc?" + urlencode(params)
-        payload = json.loads(self._request(url).decode("utf-8"))
+        body = self._request(url).decode("utf-8")
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError as error:
+            if "Invalid (url) search." in body:
+                raise _FDAInvalidSearchTerm(
+                    "FDA rejected the search term as invalid."
+                ) from error
+            raise
         count = payload.get("COUNT") if isinstance(payload, dict) else None
         try:
             return int(count), url
@@ -231,31 +243,56 @@ class USRegulationAdapter:
             "FDA states that the Substances Added to Food inventory is partial; inclusion alone does not mean FDA approval or evaluation."
         ]
         failures: list[str] = []
+        used_reviewed_synonym = False
 
         inventory_searches: list[FDAInventorySearch] = []
         for dataset, label in FDA_DATASETS:
-            try:
-                result_count, service_url = self._search_fda_dataset(
-                    dataset,
-                    chemical.name,
+            result_count: int | None = None
+            search_term = chemical.name
+            search_terms = tuple(
+                dict.fromkeys(
+                    term.strip()
+                    for term in (chemical.name, *alternate_names)
+                    if term.strip()
                 )
-            except (
-                HTTPError,
-                URLError,
-                TimeoutError,
-                UnicodeDecodeError,
-                json.JSONDecodeError,
-                ValueError,
-            ) as error:
-                failures.append(f"FDA search in {label} failed: {error}")
+            )
+            for term_index, term in enumerate(search_terms):
+                try:
+                    result_count, service_url = self._search_fda_dataset(
+                        dataset,
+                        term,
+                    )
+                except _FDAInvalidSearchTerm as error:
+                    if term_index == len(search_terms) - 1:
+                        failures.append(
+                            f"FDA search in {label} failed for the chemical name "
+                            f"and reviewed synonyms: {error}"
+                        )
+                    continue
+                except (
+                    HTTPError,
+                    URLError,
+                    TimeoutError,
+                    UnicodeDecodeError,
+                    json.JSONDecodeError,
+                    ValueError,
+                ) as error:
+                    failures.append(f"FDA search in {label} failed: {error}")
+                    break
+                search_term = term
+                if term != chemical.name:
+                    used_reviewed_synonym = True
+                sources.append(SourceReference(self.name, service_url, retrieved_at))
+                break
+
+            if result_count is None:
                 continue
-            sources.append(SourceReference(self.name, service_url, retrieved_at))
             if result_count:
                 result_url = FDA_BASE_URL + "index.cfm?" + urlencode(
                     {
                         "set": dataset,
                         "type": "basic",
-                        "search": chemical.name,
+                        "search": search_term,
                     }
                 )
                 inventory_searches.append(
@@ -265,6 +302,12 @@ class USRegulationAdapter:
                         url=result_url,
                     )
                 )
+
+        if used_reviewed_synonym:
+            notes.append(
+                "The FDA dataset search rejected the primary chemical name for "
+                "some queries; a reviewed synonym was used instead."
+            )
 
         inventory_entries: tuple[FDAInventoryEntry, ...] = ()
         search_terms = tuple(dict.fromkeys((chemical.cas_rn, *names)))

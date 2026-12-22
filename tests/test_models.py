@@ -19,6 +19,7 @@ class ChemicalReportTests(unittest.TestCase):
             "fda_review",
             "fsanz_regulation",
             "eu_regulation",
+            "eu_flavourings",
             "us_regulation",
         }
         self.assertEqual(
@@ -27,6 +28,7 @@ class ChemicalReportTests(unittest.TestCase):
         )
         self.assertEqual(result["permitted_food_additives"]["status"], "not_checked")
         self.assertIsNone(result["permitted_food_additives"]["value"])
+        self.assertEqual(result["eu_flavourings"]["status"], "not_checked")
         self.assertEqual(result["us_regulation"]["status"], "not_checked")
 
 

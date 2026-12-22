@@ -45,6 +45,9 @@ def _clean_text(value: str) -> str:
 
 class EUFoodAdditiveAdapter:
     name = "European Commission FIP"
+    api_url = API_URL
+    portal_url = PORTAL_URL
+    register_label = "food additive"
 
     def __init__(self) -> None:
         self._ssl_context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -71,11 +74,13 @@ class EUFoodAdditiveAdapter:
         self._loaded = True
         self._retrieved_at = date.today().isoformat()
         try:
-            payload = json.loads(self._request(API_URL).decode("utf-8"))
+            payload = json.loads(self._request(self.api_url).decode("utf-8"))
             if not isinstance(payload, list) or not all(
                 isinstance(item, dict) for item in payload
             ):
-                raise ValueError("FIP returned an unexpected food additive index.")
+                raise ValueError(
+                    f"FIP returned an unexpected {self.register_label} index."
+                )
             self._policy_items = payload
         except (
             HTTPError,
@@ -85,7 +90,7 @@ class EUFoodAdditiveAdapter:
             json.JSONDecodeError,
             ValueError,
         ) as error:
-            self._load_error = f"FIP food additive search failed: {error}"
+            self._load_error = f"FIP {self.register_label} search failed: {error}"
 
     @staticmethod
     def _nodes(item: dict[str, object]) -> list[dict[str, object]]:
@@ -182,8 +187,8 @@ class EUFoodAdditiveAdapter:
         self._load_policy_items()
         retrieved_at = self._retrieved_at
         sources = (
-            SourceReference(self.name, PORTAL_URL, retrieved_at),
-            SourceReference(self.name, API_URL, retrieved_at),
+            SourceReference(self.name, self.portal_url, retrieved_at),
+            SourceReference(self.name, self.api_url, retrieved_at),
         )
         if self._load_error:
             return {

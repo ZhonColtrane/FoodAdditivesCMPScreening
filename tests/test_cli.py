@@ -64,6 +64,13 @@ class CliOutputTests(unittest.TestCase):
                         )
                     },
                 ) as eu_food_additives_mock, patch(
+                    "chem_screen.cli.EUFoodFlavouringAdapter.lookup",
+                    return_value={
+                        "eu_flavourings": Finding(
+                            status=FindingStatus.NOT_FOUND
+                        )
+                    },
+                ) as eu_food_flavourings_mock, patch(
                     "chem_screen.cli.JecfaAdapter.lookup",
                     return_value={
                         "jecfa_adi": Finding(status=FindingStatus.NOT_FOUND)
@@ -89,6 +96,7 @@ class CliOutputTests(unittest.TestCase):
             json.loads(rows[0]["alternate_names_value"]),
             ["Formaldehyde", "Methanal"],
         )
+        self.assertEqual(rows[0]["eu_flavourings_status"], "not_found")
         self.assertNotIn("alternate_names_sources", rows[0])
         self.assertNotIn("food_status_status", rows[0])
         self.assertNotIn("food_status_value", rows[0])
@@ -104,6 +112,10 @@ class CliOutputTests(unittest.TestCase):
             alternate_names=("Formaldehyde", "Methanal"),
         )
         eu_food_additives_mock.assert_called_once_with(
+            ANY,
+            alternate_names=("Formaldehyde", "Methanal"),
+        )
+        eu_food_flavourings_mock.assert_called_once_with(
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
         )
@@ -132,6 +144,11 @@ class CliOutputTests(unittest.TestCase):
                     "eu_regulation": Finding(status=FindingStatus.NOT_CHECKED)
                 },
             ), patch(
+                "chem_screen.cli.EUFoodFlavouringAdapter.lookup",
+                return_value={
+                    "eu_flavourings": Finding(status=FindingStatus.NOT_CHECKED)
+                },
+            ), patch(
                 "chem_screen.cli.JecfaAdapter.lookup",
                 return_value={"jecfa_adi": Finding(status=FindingStatus.NOT_CHECKED)},
             ), patch(
@@ -146,6 +163,7 @@ class CliOutputTests(unittest.TestCase):
         self.assertIn("sources", result[0]["alternate_names"])
         self.assertIn("food_status", result[0])
         self.assertIn("codex_gsfa", result[0])
+        self.assertIn("eu_flavourings", result[0])
         self.assertIn("fda_review", result[0])
         self.assertIn("value", result[0]["fda_review"])
         self.assertIn("notes", result[0]["fda_review"])

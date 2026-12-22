@@ -126,6 +126,19 @@ class EUFoodAdditiveRecord:
 
 
 @dataclass(frozen=True)
+class EUFoodFlavouringRecord:
+    name: str
+    policy_item_code: str
+    matched_name: str | None
+    matched_cas_rn: str | None
+    url: str
+    fl_number: str | None = None
+    coe_number: str | None = None
+    jecfa_number: str | None = None
+    cas_numbers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class CFRReference:
     section: str
     heading: str | None
@@ -170,6 +183,7 @@ class ChemicalReport:
     fda_review: Finding[tuple[FDAReview, ...]]
     fsanz_regulation: Finding[RegulatoryInfo]
     eu_regulation: Finding[tuple[EUFoodAdditiveRecord, ...]]
+    eu_flavourings: Finding[tuple[EUFoodFlavouringRecord, ...]]
     us_regulation: Finding[USRegulatoryInfo]
 
     @classmethod
@@ -186,6 +200,7 @@ class ChemicalReport:
             fda_review=Finding(),
             fsanz_regulation=Finding(),
             eu_regulation=Finding(),
+            eu_flavourings=Finding(),
             us_regulation=Finding(),
         )
 

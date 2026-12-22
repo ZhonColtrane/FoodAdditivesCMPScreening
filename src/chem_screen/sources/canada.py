@@ -72,6 +72,10 @@ class _TableParser(HTMLParser):
 class CanadaAdditiveAdapter:
     name = "Health Canada"
 
+    def __init__(self) -> None:
+        self._list_rows: dict[str, tuple[tuple[str, ...], ...]] = {}
+        self._list_errors: dict[str, str] = {}
+
     @staticmethod
     def _normalize(value: str) -> str:
         return " ".join(
@@ -115,20 +119,29 @@ class CanadaAdditiveAdapter:
 
         for list_number, list_name, filename in LISTS:
             url = BASE_URL + filename
-            request = Request(url, headers={"Accept": "text/html"})
-            try:
-                with urlopen(request, timeout=20) as response:
-                    html = response.read().decode("utf-8", errors="replace")
-            except HTTPError as error:
-                failures.append(f"List {list_number}: HTTP {error.code}")
-                continue
-            except (URLError, TimeoutError) as error:
-                failures.append(f"List {list_number}: {error}")
+            if filename not in self._list_rows and filename not in self._list_errors:
+                request = Request(url, headers={"Accept": "text/html"})
+                try:
+                    with urlopen(request, timeout=20) as response:
+                        html = response.read().decode("utf-8", errors="replace")
+                except HTTPError as error:
+                    self._list_errors[filename] = (
+                        f"List {list_number}: HTTP {error.code}"
+                    )
+                except (URLError, TimeoutError) as error:
+                    self._list_errors[filename] = f"List {list_number}: {error}"
+                else:
+                    parser = _TableParser()
+                    parser.feed(html)
+                    self._list_rows[filename] = tuple(
+                        tuple(row) for row in parser.rows
+                    )
+
+            if filename in self._list_errors:
+                failures.append(self._list_errors[filename])
                 continue
 
-            parser = _TableParser()
-            parser.feed(html)
-            for row in parser.rows:
+            for row in self._list_rows[filename]:
                 if not row:
                     continue
                 matched_name = None

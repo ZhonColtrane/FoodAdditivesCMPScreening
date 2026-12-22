@@ -98,6 +98,11 @@ index does not provide CAS numbers, so a missing name match is not a
 CAS-based determination. This register reports additive authorisations and
 uses, not pending application dossiers.
 
+The CLI also searches the FIP food flavourings register by exact chemical
+name, reviewed synonym, or CAS RN. `eu_flavourings` contains matching record
+links and FL, CoE, JECFA, and CAS identifiers when FIP supplies them. The
+register's FL number is returned by its API in the `eNumber` field.
+
 The CLI checks JECFA by CAS RN and the complete PubChem synonym set. JECFA
 findings include monograph name, JECFA number, functional class, ADI, review
 status and year, per-capita intake when explicitly reported in the linked

@@ -1,9 +1,15 @@
 import json
 import unittest
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 from chem_screen.models import ChemicalInput, FindingStatus
-from chem_screen.sources.us_regulation import USRegulationAdapter
+from chem_screen.sources.us_regulation import (
+    ECFR_API_URL,
+    FDA_DATASETS,
+    USRegulationAdapter,
+    _FDAInvalidSearchTerm,
+)
 
 
 class USRegulationAdapterTests(unittest.TestCase):
@@ -95,6 +101,56 @@ class USRegulationAdapterTests(unittest.TestCase):
             result["us_regulation"].status,
             FindingStatus.INCONCLUSIVE,
         )
+
+    def test_recognizes_fda_invalid_search_warning(self) -> None:
+        with patch.object(
+            USRegulationAdapter,
+            "_request",
+            return_value=b"<span>Invalid (url) search.</span>",
+        ):
+            with self.assertRaises(_FDAInvalidSearchTerm):
+                USRegulationAdapter()._search_fda_dataset(
+                    "CEDI",
+                    "Chemical [with] brackets",
+                )
+
+    def test_falls_back_to_reviewed_synonym_for_invalid_fda_search(self) -> None:
+        chemical = ChemicalInput("50-00-0", "Chemical [with] brackets")
+        synonym = "Reviewed chemical name"
+        first_dataset = FDA_DATASETS[0][0]
+
+        def search_dataset(dataset: str, term: str) -> tuple[int, str]:
+            if dataset == first_dataset and term == chemical.name:
+                raise _FDAInvalidSearchTerm("invalid search term")
+            return (
+                (1 if dataset == first_dataset else 0),
+                f"https://example.org/{dataset}?q={term}",
+            )
+
+        def request(url: str) -> bytes:
+            if url.startswith(ECFR_API_URL):
+                return b'{"results":[]}'
+            return b"<table></table>"
+
+        with patch.object(
+            USRegulationAdapter,
+            "_search_fda_dataset",
+            side_effect=search_dataset,
+        ), patch.object(
+            USRegulationAdapter,
+            "_request",
+            side_effect=request,
+        ):
+            result = USRegulationAdapter().lookup(chemical, (synonym,))
+
+        finding = result["us_regulation"]
+        self.assertEqual(finding.status, FindingStatus.FOUND)
+        search = finding.value.fda_inventory_searches[0]
+        self.assertEqual(
+            parse_qs(urlparse(search.url).query)["search"],
+            [synonym],
+        )
+        self.assertTrue(any("reviewed synonym" in note for note in finding.notes))
 
 
 if __name__ == "__main__":
