@@ -71,6 +71,15 @@ class CliOutputTests(unittest.TestCase):
                         )
                     },
                 ) as eu_food_flavourings_mock, patch(
+                    "chem_screen.cli.FSANZAdapter.lookup_many",
+                    return_value={
+                        "50-00-0": {
+                            "fsanz_regulation": Finding(
+                                status=FindingStatus.NOT_FOUND
+                            )
+                        }
+                    },
+                ) as fsanz_mock, patch(
                     "chem_screen.cli.JecfaAdapter.lookup",
                     return_value={
                         "jecfa_adi": Finding(status=FindingStatus.NOT_FOUND)
@@ -97,6 +106,8 @@ class CliOutputTests(unittest.TestCase):
             ["Formaldehyde", "Methanal"],
         )
         self.assertEqual(rows[0]["eu_flavourings_status"], "not_found")
+        self.assertEqual(rows[0]["fenarolis_handbook_status"], "not_checked")
+        self.assertEqual(rows[0]["fsanz_regulation_status"], "not_found")
         self.assertNotIn("alternate_names_sources", rows[0])
         self.assertNotIn("food_status_status", rows[0])
         self.assertNotIn("food_status_value", rows[0])
@@ -119,6 +130,7 @@ class CliOutputTests(unittest.TestCase):
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
         )
+        fsanz_mock.assert_called_once_with(((ANY, ("Formaldehyde", "Methanal")),))
         us_regulation_mock.assert_called_once_with(
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
@@ -149,6 +161,15 @@ class CliOutputTests(unittest.TestCase):
                     "eu_flavourings": Finding(status=FindingStatus.NOT_CHECKED)
                 },
             ), patch(
+                "chem_screen.cli.FSANZAdapter.lookup_many",
+                return_value={
+                    "50-00-0": {
+                        "fsanz_regulation": Finding(
+                            status=FindingStatus.NOT_CHECKED
+                        )
+                    }
+                },
+            ), patch(
                 "chem_screen.cli.JecfaAdapter.lookup",
                 return_value={"jecfa_adi": Finding(status=FindingStatus.NOT_CHECKED)},
             ), patch(
@@ -167,6 +188,79 @@ class CliOutputTests(unittest.TestCase):
         self.assertIn("fda_review", result[0])
         self.assertIn("value", result[0]["fda_review"])
         self.assertIn("notes", result[0]["fda_review"])
+
+    def test_searches_fenaroli_when_pdf_is_provided(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "chemicalsWithSynonyms.csv"
+            output_path = root / "results.json"
+            pdf_path = root / "handbook.pdf"
+            self.write_reviewed_csv(input_path)
+            fenaroli_finding = Finding(
+                status=FindingStatus.FOUND,
+                value={"listed": True, "edition": "6th edition", "entry": "PDF page(s): 1"},
+            )
+
+            with patch(
+                "chem_screen.cli.CanadaAdditiveAdapter.lookup",
+                return_value={
+                    "permitted_food_additives": Finding(
+                        status=FindingStatus.NOT_CHECKED
+                    )
+                },
+            ), patch(
+                "chem_screen.cli.EUFoodAdditiveAdapter.lookup",
+                return_value={
+                    "eu_regulation": Finding(status=FindingStatus.NOT_CHECKED)
+                },
+            ), patch(
+                "chem_screen.cli.EUFoodFlavouringAdapter.lookup",
+                return_value={
+                    "eu_flavourings": Finding(status=FindingStatus.NOT_CHECKED)
+                },
+            ), patch(
+                "chem_screen.cli.FSANZAdapter.lookup_many",
+                return_value={
+                    "50-00-0": {
+                        "fsanz_regulation": Finding(
+                            status=FindingStatus.NOT_CHECKED
+                        )
+                    }
+                },
+            ), patch(
+                "chem_screen.cli.FenaroliHandbookAdapter.lookup_many",
+                return_value={
+                    "50-00-0": {"fenarolis_handbook": fenaroli_finding}
+                },
+            ) as fenaroli_mock, patch(
+                "chem_screen.cli.JecfaAdapter.lookup",
+                return_value={"jecfa_adi": Finding(status=FindingStatus.NOT_CHECKED)},
+            ), patch(
+                "chem_screen.cli.USRegulationAdapter.lookup",
+                return_value={
+                    "us_regulation": Finding(status=FindingStatus.NOT_CHECKED)
+                },
+            ):
+                main(
+                    [
+                        str(input_path),
+                        "--output",
+                        str(output_path),
+                        "--fenaroli-pdf",
+                        str(pdf_path),
+                    ]
+                )
+
+            result = json.loads(output_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(result[0]["fenarolis_handbook"]["status"], "found")
+        self.assertEqual(
+            result[0]["fenarolis_handbook"]["value"]["entry"],
+            "PDF page(s): 1",
+        )
+        fenaroli_mock.assert_called_once_with(
+            ((ANY, ("Formaldehyde", "Methanal")),)
+        )
 
 
 if __name__ == "__main__":

@@ -103,6 +103,18 @@ name, reviewed synonym, or CAS RN. `eu_flavourings` contains matching record
 links and FL, CoE, JECFA, and CAS identifiers when FIP supplies them. The
 register's FL number is returned by its API in the `eNumber` field.
 
+To search a locally available, authorized PDF of Fenaroli's Handbook, pass it
+with `--fenaroli-pdf`. The `fenarolis_handbook` finding records the edition
+and PDF page numbers for exact name, reviewed-synonym, or CAS matches; it does
+not copy book text into the results. Without this option, the finding remains
+`not_checked`. The PDF is not included in the repository.
+
+The CLI searches the latest Federal Register of Legislation text for FSANZ
+Food Standards Code Schedules 15, 16, and 18. `fsanz_regulation` records exact
+name, reviewed-synonym, and CAS matches with schedule links. A match does not
+establish that a particular use is permitted; check any applicable conditions
+and limits in the legislation.
+
 The CLI checks JECFA by CAS RN and the complete PubChem synonym set. JECFA
 findings include monograph name, JECFA number, functional class, ADI, review
 status and year, per-capita intake when explicitly reported in the linked

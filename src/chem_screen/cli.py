@@ -18,6 +18,8 @@ from chem_screen.models import (
 from chem_screen.sources.canada import CanadaAdditiveAdapter
 from chem_screen.sources.eu_food_additives import EUFoodAdditiveAdapter
 from chem_screen.sources.eu_food_flavourings import EUFoodFlavouringAdapter
+from chem_screen.sources.fenaroli import FenaroliHandbookAdapter
+from chem_screen.sources.fsanz import FSANZAdapter
 from chem_screen.sources.jecfa import JecfaAdapter
 from chem_screen.sources.us_regulation import USRegulationAdapter
 
@@ -84,6 +86,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=Path("results.csv"),
         help="Output file (.csv or .json; defaults to results.csv in the current directory)",
     )
+    parser.add_argument(
+        "--fenaroli-pdf",
+        type=Path,
+        help=(
+            "Optional locally available PDF of Fenaroli's Handbook; only "
+            "matching PDF page numbers are recorded"
+        ),
+    )
     args = parser.parse_args(argv)
 
     if args.output.suffix.lower() not in {".csv", ".json"}:
@@ -92,6 +102,22 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         with args.input.open("r", encoding="utf-8-sig", newline="") as stream:
             chemicals = load_chemicals_with_synonyms(stream)
+        fenaroli_findings = (
+            FenaroliHandbookAdapter(args.fenaroli_pdf).lookup_many(
+                tuple(
+                    (reviewed.chemical, reviewed.synonyms)
+                    for reviewed in chemicals
+                )
+            )
+            if args.fenaroli_pdf
+            else {}
+        )
+        fsanz_findings = FSANZAdapter().lookup_many(
+            tuple(
+                (reviewed.chemical, reviewed.synonyms)
+                for reviewed in chemicals
+            )
+        )
         canada = CanadaAdditiveAdapter()
         eu_food_additives = EUFoodAdditiveAdapter()
         eu_food_flavourings = EUFoodFlavouringAdapter()
@@ -139,6 +165,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                     alternate_names=reviewed.synonyms,
                 )
             )
+            findings.update(fenaroli_findings.get(chemical.cas_rn, {}))
+            findings.update(fsanz_findings.get(chemical.cas_rn, {}))
             findings.update(
                 us_regulation.lookup(chemical, alternate_names=reviewed.synonyms)
             )

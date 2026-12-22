@@ -107,9 +107,20 @@ class FDAReview:
 
 
 @dataclass(frozen=True)
+class FSANZScheduleMatch:
+    schedule_number: int
+    schedule_id: str
+    title: str
+    matched_term: str
+    matched_by: str
+    url: str
+
+
+@dataclass(frozen=True)
 class RegulatoryInfo:
     regulatory_status: str
     details: str | None = None
+    schedule_matches: tuple[FSANZScheduleMatch, ...] = ()
 
 
 @dataclass(frozen=True)
