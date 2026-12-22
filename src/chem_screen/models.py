@@ -113,6 +113,19 @@ class RegulatoryInfo:
 
 
 @dataclass(frozen=True)
+class EUFoodAdditiveRecord:
+    name: str
+    policy_item_code: str
+    matched_name: str
+    url: str
+    e_number: str | None = None
+    ins_number: str | None = None
+    status: str | None = None
+    food_category_ids: tuple[str, ...] = ()
+    legislation: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class CFRReference:
     section: str
     heading: str | None
@@ -156,7 +169,7 @@ class ChemicalReport:
     fema_numbers: Finding[tuple[int, ...]]
     fda_review: Finding[tuple[FDAReview, ...]]
     fsanz_regulation: Finding[RegulatoryInfo]
-    eu_regulation: Finding[RegulatoryInfo]
+    eu_regulation: Finding[tuple[EUFoodAdditiveRecord, ...]]
     us_regulation: Finding[USRegulatoryInfo]
 
     @classmethod

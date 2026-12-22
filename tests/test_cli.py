@@ -56,23 +56,25 @@ class CliOutputTests(unittest.TestCase):
                             status=FindingStatus.NOT_FOUND
                         )
                     },
-                ) as canada_mock:
-                    with patch(
-                        "chem_screen.cli.JecfaAdapter.lookup",
-                        return_value={
-                            "jecfa_adi": Finding(
-                                status=FindingStatus.NOT_FOUND
-                            )
-                        },
-                    ), patch(
-                        "chem_screen.cli.USRegulationAdapter.lookup",
-                        return_value={
-                            "us_regulation": Finding(
-                                status=FindingStatus.NOT_FOUND
-                            )
-                        },
-                    ) as us_regulation_mock:
-                        main(["chemicalsWithSynonyms.csv"])
+                ) as canada_mock, patch(
+                    "chem_screen.cli.EUFoodAdditiveAdapter.lookup",
+                    return_value={
+                        "eu_regulation": Finding(
+                            status=FindingStatus.NOT_FOUND
+                        )
+                    },
+                ) as eu_food_additives_mock, patch(
+                    "chem_screen.cli.JecfaAdapter.lookup",
+                    return_value={
+                        "jecfa_adi": Finding(status=FindingStatus.NOT_FOUND)
+                    },
+                ), patch(
+                    "chem_screen.cli.USRegulationAdapter.lookup",
+                    return_value={
+                        "us_regulation": Finding(status=FindingStatus.NOT_FOUND)
+                    },
+                ) as us_regulation_mock:
+                    main(["chemicalsWithSynonyms.csv"])
             finally:
                 os.chdir(previous_directory)
 
@@ -101,6 +103,10 @@ class CliOutputTests(unittest.TestCase):
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
         )
+        eu_food_additives_mock.assert_called_once_with(
+            ANY,
+            alternate_names=("Formaldehyde", "Methanal"),
+        )
         us_regulation_mock.assert_called_once_with(
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
@@ -119,6 +125,11 @@ class CliOutputTests(unittest.TestCase):
                     "permitted_food_additives": Finding(
                         status=FindingStatus.NOT_CHECKED
                     )
+                },
+            ), patch(
+                "chem_screen.cli.EUFoodAdditiveAdapter.lookup",
+                return_value={
+                    "eu_regulation": Finding(status=FindingStatus.NOT_CHECKED)
                 },
             ), patch(
                 "chem_screen.cli.JecfaAdapter.lookup",

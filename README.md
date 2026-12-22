@@ -90,6 +90,14 @@ synonym list as reviewed and does not query PubChem again.
 The CLI also checks the chemical name against all 15 Health Canada Lists of
 Permitted Food Additives for the `permitted_food_additives` finding.
 
+The CLI searches the European Commission Food and Feed Information Portal
+food additive register for an exact match to the chemical name or a reviewed
+synonym. `eu_regulation` contains the FIP record link, E/INS numbers,
+use-category IDs, and associated legislation for each match. The FIP search
+index does not provide CAS numbers, so a missing name match is not a
+CAS-based determination. This register reports additive authorisations and
+uses, not pending application dossiers.
+
 The CLI checks JECFA by CAS RN and the complete PubChem synonym set. JECFA
 findings include monograph name, JECFA number, functional class, ADI, review
 status and year, per-capita intake when explicitly reported in the linked
