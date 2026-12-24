@@ -4,6 +4,7 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+/ChemicalRegulatoryScreen.exe
 
 # User-supplied copyrighted handbook; do not commit it.
 /src/chem_screen/sources/Fenaroli's Handbook of Flavor Ingredients*.pdf

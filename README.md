@@ -1,6 +1,6 @@
 # Chemical Regulatory Screen
 
-A Python CLI for collecting source-backed information about chemicals
+A Python app and CLI for collecting source-backed information about chemicals
 identified by CAS Registry Number (CAS RN) and name. It validates CSV input
 and records findings from configured public data sources; a finding is not
 itself a regulatory determination.
@@ -9,12 +9,30 @@ itself a regulatory determination.
 
 - Python 3.11 or newer
 
+## Desktop app (Windows)
+
+Build the standalone GUI executable from the repository folder in Command
+Prompt:
+
+```text
+py -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[build]"
+.venv\Scripts\pyinstaller.exe --noconfirm --onefile --windowed --name ChemicalRegulatoryScreen --distpath . --workpath build\pyinstaller --specpath build run_gui.py
+```
+
+Double-click `ChemicalRegulatoryScreen.exe` to open the app. Choose whether to
+fetch synonyms from `chemicals.csv` or screen the reviewed
+`chemicalsWithSynonyms.csv`. The app asks before replacing files and supports
+an optional local Fenaroli handbook PDF for screening. A progress indicator
+shows the current chemical and data source during lookups. Review the generated
+synonyms CSV before running the screening workflow. Keep the executable beside
+the CSV files, or browse to the files in the app.
+
 ## Install
 
-```powershell
+```text
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-py -m pip install -e .
+.venv\Scripts\python.exe -m pip install -e .
 ```
 
 ## Input and output
@@ -29,8 +47,8 @@ cas_rn,name
 
 First fetch PubChem synonyms into the review file:
 
-```powershell
-chem-synonyms .\chemicals.csv
+```text
+.venv\Scripts\chem-synonyms.exe chemicals.csv
 ```
 
 This creates `chemicalsWithSynonyms.csv`, with one row per chemical and a
@@ -40,21 +58,22 @@ retrieval date columns are retained as lookup metadata.
 
 Run the separate screening command only after reviewing the synonym file:
 
-```powershell
-chem-screen .\chemicalsWithSynonyms.csv
+```text
+.venv\Scripts\chem-screen.exe chemicalsWithSynonyms.csv
 ```
 
 It writes `results.csv` by default; choose another CSV path or JSON output with:
 
-```powershell
-chem-screen .\chemicalsWithSynonyms.csv --output .\screening-results.json
+```text
+.venv\Scripts\chem-screen.exe chemicalsWithSynonyms.csv --output screening-results.json
 ```
 
-The screening CSV has one row per chemical, with separate status, value, and
-notes columns for each finding. Structured values and notes are JSON-encoded
-within their cells. Source references remain available in JSON output. The
-CSV omits `food_status`, `codex_gsfa`, and `fda_review` entirely. JSON output
-retains all findings. The report covers:
+The screening CSV has one row per chemical and a value column for each
+included finding. Confirmed no-match results are written as `No`; unchecked
+and inconclusive results are labeled explicitly. Structured values are
+JSON-encoded within their cells. The CSV omits `food_status`, `codex_gsfa`,
+and `fda_review` entirely. JSON output retains statuses, notes, source
+references, and all findings. The report covers:
 
 - Alternate names and food status
 - Permitted food additive entries, including list/item, permitted foods,
@@ -75,8 +94,8 @@ terms of use and rate limits.
 
 Run the standard-library test suite:
 
-```powershell
-py -m unittest discover -s tests -v
+```text
+.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
 Source adapters are defined by the `SourceAdapter` protocol in

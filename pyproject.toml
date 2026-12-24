@@ -13,6 +13,10 @@ dependencies = ["pypdf>=5.0", "truststore>=0.10.0"]
 [project.scripts]
 chem-screen = "chem_screen.cli:main"
 chem-synonyms = "chem_screen.synonyms_cli:main"
+chem-screen-gui = "chem_screen.gui:main"
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

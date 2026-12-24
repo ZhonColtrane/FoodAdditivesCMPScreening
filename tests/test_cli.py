@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import ANY, patch
 
-from chem_screen.cli import main
+from chem_screen.cli import _csv_finding_value, main, run_screening
 from chem_screen.models import Finding, FindingStatus
 
 
@@ -100,14 +100,22 @@ class CliOutputTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["cas_rn"], "50-00-0")
         self.assertEqual(rows[0]["name"], "Formaldehyde")
-        self.assertEqual(rows[0]["alternate_names_status"], "found")
         self.assertEqual(
             json.loads(rows[0]["alternate_names_value"]),
             ["Formaldehyde", "Methanal"],
         )
-        self.assertEqual(rows[0]["eu_flavourings_status"], "not_found")
-        self.assertEqual(rows[0]["fenarolis_handbook_status"], "not_checked")
-        self.assertEqual(rows[0]["fsanz_regulation_status"], "not_found")
+        self.assertEqual(rows[0]["permitted_food_additives_value"], "No")
+        self.assertEqual(rows[0]["eu_flavourings_value"], "No")
+        self.assertEqual(rows[0]["fenarolis_handbook_value"], "Not checked")
+        self.assertEqual(rows[0]["fsanz_regulation_value"], "No")
+        self.assertNotIn("alternate_names_status", rows[0])
+        self.assertNotIn("alternate_names_notes", rows[0])
+        self.assertNotIn("permitted_food_additives_status", rows[0])
+        self.assertNotIn("permitted_food_additives_notes", rows[0])
+        self.assertNotIn("fenarolis_handbook_status", rows[0])
+        self.assertNotIn("fenarolis_handbook_notes", rows[0])
+        self.assertFalse(any(column.endswith("_status") for column in rows[0]))
+        self.assertFalse(any(column.endswith("_notes") for column in rows[0]))
         self.assertNotIn("alternate_names_sources", rows[0])
         self.assertNotIn("food_status_status", rows[0])
         self.assertNotIn("food_status_value", rows[0])
@@ -118,6 +126,14 @@ class CliOutputTests(unittest.TestCase):
         self.assertNotIn("fda_review_status", rows[0])
         self.assertNotIn("fda_review_value", rows[0])
         self.assertNotIn("fda_review_notes", rows[0])
+        self.assertEqual(
+            _csv_finding_value(FindingStatus.INCONCLUSIVE, None),
+            "Inconclusive",
+        )
+        self.assertEqual(
+            _csv_finding_value(FindingStatus.NOT_APPLICABLE, None),
+            "Not applicable",
+        )
         canada_mock.assert_called_once_with(
             ANY,
             alternate_names=("Formaldehyde", "Methanal"),
@@ -260,6 +276,50 @@ class CliOutputTests(unittest.TestCase):
         )
         fenaroli_mock.assert_called_once_with(
             ((ANY, ("Formaldehyde", "Methanal")),)
+        )
+
+    def test_reports_progress_through_screening_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "chemicalsWithSynonyms.csv"
+            output_path = root / "results.csv"
+            self.write_reviewed_csv(input_path)
+            progress: list[str] = []
+
+            with patch(
+                "chem_screen.cli.CanadaAdditiveAdapter.lookup",
+                return_value={},
+            ), patch(
+                "chem_screen.cli.EUFoodAdditiveAdapter.lookup",
+                return_value={},
+            ), patch(
+                "chem_screen.cli.EUFoodFlavouringAdapter.lookup",
+                return_value={},
+            ), patch(
+                "chem_screen.cli.FSANZAdapter.lookup_many",
+                return_value={},
+            ), patch(
+                "chem_screen.cli.JecfaAdapter.lookup",
+                return_value={},
+            ), patch(
+                "chem_screen.cli.USRegulationAdapter.lookup",
+                return_value={},
+            ):
+                run_screening(input_path, output_path, progress=progress.append)
+
+        self.assertEqual(progress[0], "Reading reviewed chemicals...")
+        self.assertIn("Loaded 1 chemicals.", progress)
+        self.assertIn(
+            "Checking FSANZ schedules for all chemicals...",
+            progress,
+        )
+        self.assertIn(
+            "Screening 1/1: Health Canada - Formaldehyde",
+            progress,
+        )
+        self.assertIn(
+            "Screening 1/1: U.S. FDA and eCFR - Formaldehyde",
+            progress,
         )
 
 

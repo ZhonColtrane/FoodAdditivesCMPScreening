@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from chem_screen.models import Finding, FindingStatus, SourceReference
-from chem_screen.synonyms_cli import main
+from chem_screen.synonyms_cli import generate_synonyms, main
 
 
 class SynonymsCliTests(unittest.TestCase):
@@ -35,7 +35,8 @@ class SynonymsCliTests(unittest.TestCase):
                 "chem_screen.synonyms_cli.PubChemAdapter.lookup",
                 return_value={"alternate_names": finding},
             ):
-                main([str(input_path), "--output", str(output_path)])
+                progress: list[str] = []
+                generate_synonyms(input_path, output_path, progress.append)
 
             with output_path.open("r", encoding="utf-8", newline="") as stream:
                 row = next(csv.DictReader(stream))
@@ -51,6 +52,13 @@ class SynonymsCliTests(unittest.TestCase):
             "https://pubchem.ncbi.nlm.nih.gov/example",
         )
         self.assertEqual(row["pubchem_retrieved_at"], "2026-12-15")
+        self.assertEqual(
+            progress,
+            [
+                "Reading chemicals list...",
+                "Fetching PubChem synonyms (1/1): Formaldehyde",
+            ],
+        )
 
 
 if __name__ == "__main__":
